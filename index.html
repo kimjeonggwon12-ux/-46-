@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <!-- 모바일 어플리케이션 느낌을 주기 위한 뷰포트 설정 (확대 축소 방지) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>계시록 학습 어플</title>
+  
+  <!-- Tailwind CSS (디자인용) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Pretendard 폰트 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+
+  <!-- React & ReactDOM (CDN) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel (브라우저에서 JSX를 컴파일하기 위함) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* 폰트 및 글로벌 설정 */
+    body {
+      background-color: #f8fafc; /* slate-50 */
+      margin: 0;
+      padding: 0;
+      overflow: hidden; /* 전체 화면 스크롤 방지, 내부 영역만 스크롤 */
+    }
+    .custom-font, .custom-font * { 
+      font-family: "Pretendard", sans-serif; 
+      letter-spacing: -0.02em; 
+    }
+    /* 바텀시트 애니메이션 */
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* 스크롤바 숨기기 (앱 느낌) */
+    ::-webkit-scrollbar {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- React 애플리케이션 코드 -->
+  <script type="text/babel">
+    const { useState, Fragment } = React;
+
+    // --- 아이콘 컴포넌트 (lucide-react를 SVG로 대체하여 외부 의존성 제거) ---
+    const BookOpen = ({ size = 24, strokeWidth = 2, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+    );
+    const X = ({ size = 24, strokeWidth = 2, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    );
+    const ChevronLeft = ({ size = 24, strokeWidth = 2, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m15 18-6-6 6-6"/></svg>
+    );
+    const ChevronRight = ({ size = 24, strokeWidth = 2, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m9 18 6-6-6-6"/></svg>
+    );
+    const CheckCircle2 = ({ size = 24, strokeWidth = 2, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+    );
+    const XCircle = ({ size = 24, strokeWidth = 2, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
+    );
+
+    // --- 퀴즈 데이터 ---
+    const quizData = {
+      4: {
+        title: "계시록 4장",
+        desc: "영계 하나님의 보좌와 계열",
+        questions: [
+          { verse: "계 4:1", text: "[이 일 후]에 내가 보니 하늘에 열린 문이 있는데...", word: "이 일 후", options: ["거룩한 성 새 예루살렘의 문", "계 2~3장의 편지 보낸 후", "영안으로 본 것"], answer: 1, meaning: "계 2~3장의 편지 보낸 후", reference: "사건의 선후 관계, 계 7:1, 9, 15:5, 18:1, 19:1" },
+          { verse: "계 4:1", text: "이 일 후에 [내가 보니] 하늘에 열린 문이 있는데...", word: "내가 보니", options: ["사도 요한 하나님의 보좌를 환상으로 봄, [실상] 새요한 참 하나님의 보좌를 봄", "예수님의 음성", "하나님"], answer: 0, meaning: "사도 요한 하나님의 보좌를 환상으로 봄, [실상] 새요한 참 하나님의 보좌를 봄", reference: "계 1:2, 계 22:8, 16, ※ 단 7:13, 요 3:11~13" },
+          { verse: "계 4:1", text: "내가 보니 [하늘에 열린 문]이 있는데...", word: "하늘에 열린 문", options: ["영안으로 본 것", "하늘", "거룩한 성 새 예루살렘의 문"], answer: 2, meaning: "거룩한 성 새 예루살렘의 문", reference: "고후 12장, 계 21:10~12" },
+          { verse: "계 4:1", text: "내가 들은바 [처음에 내게 말하던 나팔 소리 같은 그 음성]이 가로되...", word: "처음에 내게 말하던 나팔 소리 같은 그 음성", options: ["예수님의 음성", "천지 창조주 상징", "의로움"], answer: 0, meaning: "예수님의 음성", reference: "계 1:10~11" },
+          { verse: "계 4:1", text: "이리로 올라오라 [이 후에 마땅히 될 일]을 내가 네게 보이리라 하시더라", word: "이 후에 마땅히 될 일", options: ["영광스러움", "계 4~22장까지에 기록된 사건", "정사(政事)하는 소리"], answer: 1, meaning: "계 4~22장까지에 기록된 사건", reference: "계 4:8, 계 21장" },
+          { verse: "계 4:2", text: "내가 곧 [성령에 감동]하였더니...", word: "성령에 감동", options: ["하나님", "영안으로 본 것", "천군들이 시중들고 시위함"], answer: 1, meaning: "영안으로 본 것", reference: "계 1:10" },
+          { verse: "계 4:2", text: "보라 하늘에 보좌를 베풀었고 그 [보좌 위에 앉으신 이]가 있는데", word: "보좌 위에 앉으신 이", options: ["하나님", "네 천사장, 무관, 심판 담당", "천천만만의 천사들"], answer: 0, meaning: "하나님", reference: "겔 1:26~28" },
+          { verse: "계 4:3", text: "앉으신 이의 모양이 [벽옥]과 홍보석 같고...", word: "벽옥", options: ["하늘", "땅", "시들지 않음"], answer: 0, meaning: "하늘" },
+          { verse: "계 4:3", text: "앉으신 이의 모양이 벽옥과 [홍보석] 같고...", word: "홍보석", options: ["천지 창조주 상징", "땅", "하나님의 언약 상징"], answer: 1, meaning: "땅" },
+          { verse: "계 4:3", text: "앉으신 이의 모양이 벽옥과 홍보석 [같고]...", word: "같고", options: ["영광을 하나님께 돌림", "하나님의 언약이 영원함", "천지 창조주 상징"], answer: 2, meaning: "천지 창조주 상징" },
+          { verse: "계 4:3", text: "또 [무지개]가 있어 보좌에 둘렸는데...", word: "무지개", options: ["하나님의 언약 상징", "중책을 가진 자가 앉는 자리", "의로움"], answer: 0, meaning: "하나님의 언약 상징", reference: "창 9:13" },
+          { verse: "계 4:3", text: "[그 모양이 녹보석] 같더라", word: "그 모양이 녹보석", options: ["영들이 빠르게 활동하는 모습", "시들지 않음", "말씀으로 무지한 심령을 밝히기 때문"], answer: 1, meaning: "시들지 않음" },
+          { verse: "계 4:3", text: "그 모양이 녹보석 [같더라]", word: "같더라", options: ["하나님의 언약이 영원함 [실상] 인덕원 기도 동산에서 영으로 영계에 가셔서 보시게 됨. [실상] 하나님과 어린양의 보좌: 약속의 목자 이긴자", "흠도 티도 없이 온전함", "천군들이 시중들고 시위함"], answer: 0, meaning: "하나님의 언약이 영원함 [실상] 인덕원 기도 동산에서 영으로 영계에 가셔서 보시게 됨. [실상] 하나님과 어린양의 보좌: 약속의 목자 이긴자", reference: "계 3:12, 21" },
+          { verse: "계 4:4", text: "또 [보좌]에 둘려 이십 사 보좌들이 있고...", word: "보좌", options: ["지각을 사용하여 참과 거짓을 심판", "영을 심판", "중책을 가진 자가 앉는 자리"], answer: 2, meaning: "중책을 가진 자가 앉는 자리" },
+          { verse: "계 4:4", text: "그 보좌들 위에 [이십 사 장로]들이 흰 옷을 입고...", word: "이십 사 장로", options: ["천사장을 돕는 여섯 장로", "24영, 문관(文官), 행정 담당", "말씀의 근본이신 창조주 하나님"], answer: 1, meaning: "24영, 문관(文官), 행정 담당", reference: "계 4:10, 계 5장, 계 7:11, 계 11:16, 계 14:3, 계 19:4" },
+          { verse: "계 4:4", text: "이십 사 장로들이 [흰 옷]을 입고...", word: "흰 옷", options: ["의로움", "비유와 일곱 인으로 감추심", "천상천하"], answer: 0, meaning: "의로움", reference: "사 61:10" },
+          { verse: "계 4:4", text: "머리에 [금 면류관]을 쓰고 앉았더라", word: "금 면류관", options: ["영광스러움, [실상] 24보좌: 총회 24개 행정 부서", "예수님", "인을 뗄 수 있는 조건: 이김"], answer: 0, meaning: "영광스러움, [실상] 24보좌: 총회 24개 행정 부서", reference: "벧전 5:4" },
+          { verse: "계 4:5", text: "보좌로부터 [번개]와 음성과 뇌성이 나고...", word: "번개", options: ["영들이 빠르게 활동하는 모습", "예언을 이루어 실체를 나타냄", "새로 세운 일곱 권세자"], answer: 0, meaning: "영들이 빠르게 활동하는 모습", reference: "눅 17:24, 겔 1:14" },
+          { verse: "계 4:5", text: "보좌로부터 번개와 [음성과 뇌성]이 나고...", word: "음성과 뇌성", options: ["예수님과 함께 역사하는 하나님의 일곱 영", "정사(政事)하는 소리", "예수님과 함께 역사함"], answer: 1, meaning: "정사(政事)하는 소리" },
+          { verse: "계 4:5", text: "보좌 앞에 [일곱 등불] 켠 것이 있으니...", word: "일곱 등불", options: ["성경", "이유: 말씀으로 무지한 심령을 밝히기 때문", "말씀 가진 사람"], answer: 1, meaning: "이유: 말씀으로 무지한 심령을 밝히기 때문", reference: "시 119:105" },
+          { verse: "계 4:5", text: "이는 [하나님의 일곱 영]이더라", word: "하나님의 일곱 영", options: ["기도의 상달", "계시록이 성취된 실상의 복음", "하나님의 말씀을 대언하는 일곱 사자, [실상] 일곱 등불의 영: 총회 소속 일곱 교육장"], answer: 2, meaning: "하나님의 말씀을 대언하는 일곱 사자, [실상] 일곱 등불의 영: 총회 소속 일곱 교육장", reference: "계 5:6, 슥 4:2, 10" },
+          { verse: "계 4:6", text: "보좌 앞에 [수정과 같은] 유리바다가 있고...", word: "수정과 같은", options: ["흠도 티도 없이 온전함", "죄 가운데 있는 모든 교회", "죄 사함, 유월절 양식"], answer: 0, meaning: "흠도 티도 없이 온전함", reference: "계 22:1" },
+          { verse: "계 4:6", text: "보좌 앞에 수정과 같은 [유리바다]가 있고...", word: "유리바다", options: ["속사람을 씻어 주는, 보좌 앞 열린 책의 말씀", "12지파 인 맞은 144,000명", "교회를 치리함"], answer: 0, meaning: "속사람을 씻어 주는, 보좌 앞 열린 책의 말씀", reference: "출 30:17~20, 출 38:8, 왕상 7:23~25, 히 8:5, 요 15:3, 계 10장, 계 22:14" },
+          { verse: "계 4:6", text: "[보좌 가운데와 보좌 주위]에 네 생물이 있는데...", word: "보좌 가운데와 보좌 주위", options: ["천군(軍)들이 시중들고 시위함", "수가 많음", "뜻이 하늘에서 이룬 것같이 땅에서도 이루어지기 때문"], answer: 0, meaning: "천군(軍)들이 시중들고 시위함", reference: "단 7:10" },
+          { verse: "계 4:6", text: "보좌 가운데와 보좌 주위에 [네 생물]이 있는데...", word: "네 생물", options: ["비유로 감추신 계시록의 말씀", "네 천사장, 무관(武官), 심판 담당", "예언을 이루어 실체를 나타내는 계시(啓示)"], answer: 1, meaning: "네 천사장, 무관(武官), 심판 담당", reference: "겔 1:4~14, 겔 10:14~15, 슥 6:1~5, 단 7:2 → 심판, 계 6장" },
+          { verse: "계 4:6", text: "네 생물이 있는데 [앞뒤에 눈]이 가득하더라", word: "앞뒤에 눈", options: ["육, [실상] 새요한", "영, 예수님과 그에게 속한 영들", "천천만만의 천사들"], answer: 2, meaning: "천천만만의 천사들", reference: "시 68:17, 시 103:20~22, 계 5:11, 삼상 18:7 ↔ 계 9:16" },
+          { verse: "계 4:7", text: "그 첫째 생물은 [사자] 같고...", word: "사자", options: ["심판의 말씀, 누구를 심판: 배도한 장막 성도", "초림 때", "말씀을 깨닫지 못하는 짐승 같은 자 심판"], answer: 2, meaning: "말씀을 깨닫지 못하는 짐승 같은 자 심판", reference: "시 49:20, 잠 30:2~3" },
+          { verse: "계 4:7", text: "그 둘째 생물은 [송아지] 같고...", word: "송아지", options: ["계시록 성취 때", "마음 밭을 갈고 가라지를 뽑는 심판", "배도한 일곱 금 촛대 장막 성도"], answer: 1, meaning: "마음 밭을 갈고 가라지를 뽑는 심판", reference: "고전 3:9" },
+          { verse: "계 4:7", text: "그 셋째 생물은 [얼굴]이 사람 같고...", word: "얼굴", options: ["계 4장 한쪽 면만 봄, 겔 1장: 사방 모습을 봄", "시험에 빠져 서로 미워하는 것", "거짓 목자에게 내어주며 서로의 영을 해하는 것"], answer: 0, meaning: "계 4장 한쪽 면만 봄, 겔 1장: 사방 모습을 봄" },
+          { verse: "계 4:7", text: "그 셋째 생물은 얼굴이 [사람] 같고...", word: "사람", options: ["지각을 사용하여 참과 거짓을 심판", "심판의 말씀", "분쟁케 하는 칼을 배도자들에게 내려 서로 치게 함"], answer: 0, meaning: "지각을 사용하여 참과 거짓을 심판" },
+          { verse: "계 4:7", text: "그 넷째 생물은 날아가는 [독수리] 같은데", word: "독수리", options: ["믿음과 행실을 달아 보는 하나님의 말씀", "영을 심판", "은전: 변치 않는 진리의 말씀"], answer: 1, meaning: "영을 심판" },
+          { verse: "계 4:8", text: "네 생물이 각각 [여섯 날개]가 있고...", word: "여섯 날개", options: ["천사장을 돕는 여섯 장로, [실상] 네 생물과 소속 눈들: 자문·장년·부녀·청년회 회장과 수많은 소속 성도들", "믿음의 씨로 남은 성도, 계 7장의 영적 새 이스라엘 창조의 씨", "증인의 증거의 말씀"], answer: 0, meaning: "천사장을 돕는 여섯 장로, [실상] 네 생물과 소속 눈들: 자문·장년·부녀·청년회 회장과 수많은 소속 성도들", reference: "계 5:8, 계 7:11, 계 14:3, 계 19:4" },
+          { verse: "계 4:8", text: "가로되 거룩하다 거룩하다 거룩하다 [주 하나님 곧 전능하신 이여 전에도 계셨고 이제도 계시고 장차 오실 자라] 하고", word: "주 하나님 곧 전능하신 이여 전에도 계셨고 이제도 계시고 장차 오실 자라", options: ["예수님의 말씀", "언제: 계 21장 성취 때, 어디에: 이긴자가 있는 새 하늘 새 땅 12지파", "없애야 할 것은 참된 증거의 말씀이 아님"], answer: 1, meaning: "언제: 계 21장 성취 때, 어디에: 이긴자가 있는 새 하늘 새 땅 12지파", reference: "계 3:12, 21, 계 7, 14, 21장" },
+          { verse: "계 4:10", text: "이십 사 장로들이... 자기의 [면류관을 보좌 앞에 던지며] 가로되", word: "면류관을 보좌 앞에 던지며", options: ["죽이는 사명을 받은 것", "지옥, 지옥사자", "영광을 하나님께 돌림"], answer: 2, meaning: "영광을 하나님께 돌림" }
+        ]
+      },
+      5: {
+        title: "계시록 5장",
+        desc: "일곱 인으로 봉한 책",
+        questions: [
+          { verse: "계 5:1", text: "[내]가 보매 보좌에 앉으신 이의 오른손에 책이 있으니...", word: "내", options: ["사도 요한, [실상] 새요한", "영, 예수님과 그에게 속한 영들", "심판의 말씀"], answer: 0, meaning: "사도 요한, [실상] 새요한", reference: "계 1:2 계 22:8, 16" },
+          { verse: "계 5:1", text: "내가 보매 [보좌에 앉으신 이]의 오른손에 책이 있으니...", word: "보좌에 앉으신 이", options: ["초림 때", "말씀의 근본이신 창조주 하나님", "계시록 성취 때"], answer: 1, meaning: "말씀의 근본이신 창조주 하나님", reference: "계 4장" },
+          { verse: "계 5:1", text: "보좌에 앉으신 이의 [오른손에 책]이 있으니...", word: "오른손에 책", options: ["배도한 일곱 금 촛대 장막 성도", "시험에 빠져 서로 미워하는 것", "하나님께서 기록하신 요한계시록"], answer: 2, meaning: "하나님께서 기록하신 요한계시록", reference: "※ 봉한 책과 열린 책, 초림 때: 사 29:9~14, 합 2:2~3, 겔 3장 / 재림 때: 계 6장, 계 8:1, 계 10장, 계 1:1" },
+          { verse: "계 5:1", text: "[안팎으로 썼고 일곱 인으로 봉하였더라]", word: "안팎으로 썼고 일곱 인으로 봉하였더라", options: ["비유와 일곱 인으로 감추심", "거짓 목자에게 내어주며 서로의 영을 해하는 것", "심판의 말씀"], answer: 0, meaning: "비유와 일곱 인으로 감추심, 이유: 대적에게 감추시기 위함", reference: "마 13:10~15" },
+          { verse: "계 5:3", text: "[하늘 위에나 땅 위에나 땅 아래]에 능히 책을 펴거나 보거나 할 이가 없더라", word: "하늘 위에나 땅 위에나 땅 아래", options: ["분쟁케 하는 칼을 배도자들에게 내려 서로 치게 함", "믿음과 행실을 달아 보는 하나님의 말씀", "천상천하"], answer: 2, meaning: "천상천하" },
+          { verse: "계 5:4", text: "책을 펴거나 보거나 하기에 합당한 자가 보이지 않기로 [내가 크게 울었더니]", word: "내가 크게 울었더니", options: ["이유: 인을 떼어 이루지 못하면 구원이 없기 때문", "은전: 변치 않는 진리의 말씀", "믿음의 씨로 남은 성도, 계 7장의 영적 새 이스라엘 창조의 씨"], answer: 0, meaning: "이유: 인을 떼어 이루지 못하면 구원이 없기 때문" },
+          { verse: "계 5:5", text: "유대 지파의 사자 [다윗의 뿌리]가 이기었으니...", word: "다윗의 뿌리", options: ["증인의 증거의 말씀", "예수님", "예수님의 말씀"], answer: 1, meaning: "예수님", reference: "계 22:16" },
+          { verse: "계 5:5", text: "다윗의 뿌리가 [이기었으니] 이 책과 그 일곱 인을 떼시리라", word: "이기었으니", options: ["없애야 할 것은 참된 증거의 말씀이 아님", "죽이는 사명을 받은 것", "인을 뗄 수 있는 조건: 이김"], answer: 2, meaning: "인을 뗄 수 있는 조건: 이김, 이유: 마귀의 정체와 그가 하는 일을 알기 때문", reference: "요 16:33, 엡 2:2" },
+          { verse: "계 5:5", text: "이기었으니 이 책과 [그 일곱 인을 떼시리라] 하더라", word: "그 일곱 인을 떼시리라", options: ["예언을 이루어 실체를 나타냄", "지옥, 지옥사자", "이유: 죽임 당한 자를 데려가기 위함"], answer: 0, meaning: "예언을 이루어 실체를 나타냄", reference: "계 6장, 계 8:1" },
+          { verse: "계 5:6", text: "보좌와 네 생물과 장로들 사이에 [어린양]이 섰는데...", word: "어린양", options: ["일곱 금촛대 장막 성도 1/4을 죽이는 권한", "예수님", "심판의 말씀"], answer: 1, meaning: "예수님", reference: "고전 5:7, 계 17:14" },
+          { verse: "계 5:6", text: "일찍 죽임을 당한것 같더라 [일곱 뿔]과 일곱 눈이 있으니...", word: "일곱 뿔", options: ["말씀이 없는 영적 빈곤", "영을 죽이는 것", "새로 세운 일곱 권세자 ↔ 사단 소속: 일곱 머리와 열 뿔"], answer: 2, meaning: "새로 세운 일곱 권세자 ↔ 사단 소속: 일곱 머리와 열 뿔", reference: "고후 11:13~15, 계 12, 13, 17장" },
+          { verse: "계 5:6", text: "일곱 뿔과 [일곱 눈]이 있으니 이 눈은 온 땅에 보내심을 입은 하나님의 일곱 영이더라", word: "일곱 눈", options: ["예수님과 함께 역사하는 하나님의 일곱 영, 역할: 감찰", "음부에 속한 일곱 금촛대 장막 출신의 멸망자", "무엇으로: 이방을 들어 심판, 누구를: 배도한 일곱 금 촛대 장막 성도"], answer: 0, meaning: "예수님과 함께 역사하는 하나님의 일곱 영, 역할: 감찰", reference: "계 4:5, 슥 3:9, 슥 4:2, 10, 벧전 2:4" },
+          { verse: "계 5:7", text: "[어린양이 나아와서 보좌에 앉으신 이의 오른손에서 책을 취하시니라]", word: "어린양이 나아와서 보좌에 앉으신 이의 오른손에서 책을 취하시니라", options: ["순교한 영혼들", "보좌 앞 네 생물이 있는 곳", "하나님 → 예수님"], answer: 2, meaning: "하나님 → 예수님", reference: "계 1:1" },
+          { verse: "계 5:8", text: "책을 취하시매 [네 생물과 이십사 장로들]이 어린양 앞에 엎드려...", word: "네 생물과 이십사 장로들", options: ["예수님과 함께 역사함", "사단이 함께하는 멸망자들", "사단의 정체를 드러내는 것"], answer: 0, meaning: "예수님과 함께 역사함", reference: "요 1:51, 마 4:11" },
+          { verse: "계 5:8", text: "각각 [거문고]와 향이 가득한 금 대접을 가졌으니...", word: "거문고", options: ["계 16~19장 멸망자 심판에서 응함", "성경", "옳은 행실 인정"], answer: 1, meaning: "성경", reference: "계 15:2~3" },
+          { verse: "계 5:8", text: "각각 거문고와 향이 가득한 [금 대접]을 가졌으니...", word: "금 대접", options: ["순교자들", "배도한 일곱 금촛대 장막의 목자와 성도들", "말씀 가진 사람"], answer: 2, meaning: "말씀 가진 사람", reference: "행 9:15, 계 15:7" },
+          { verse: "계 5:8", text: "이 [향은 성도의 기도들]이라", word: "향은 성도의 기도들", options: ["※ 불: 말씀, 향연: 기도의 상달", "42달간 1/3씩 영이 모두 죽게 됨", "일곱 금 촛대 장막 성도들의 마음이 흔들림"], answer: 0, meaning: "※ 불: 말씀, 향연: 기도의 상달", reference: "렘 5:14, 계 8:3~4" },
+          { verse: "계 5:9", text: "[새 노래]를 노래하여 가로되...", word: "새 노래", options: ["선민 장막 목자", "계시록이 성취된 실상의 복음", "심령이 어두워져 말씀이 나오지 않음"], answer: 1, meaning: "계시록이 성취된 실상의 복음", reference: "계 14:1~3, 6, 계 15:2~3, ※ 신 31:19, 21~22, 30, 사 48:6~7" },
+          { verse: "계 5:9", text: "[각 족속과 방언과 백성과 나라] 가운데서 사람들을 피로 사서...", word: "각 족속과 방언과 백성과 나라", options: ["선민 장막 전도자", "짐승의 피", "각 교단·교리·교인·교회 → 죄 가운데 있는 모든 교회"], answer: 2, meaning: "각 교단·교리·교인·교회 → 죄 가운데 있는 모든 교회", reference: "계 7:9, 계 10:11, 계 11:9, 계 13:7, 계 14:6, 계 17:15" },
+          { verse: "계 5:9", text: "가운데서 [사람들을 피로 사서] 하나님께 드리시고", word: "사람들을 피로 사서", options: ["죄 사함, 유월절 양식", "사명이 죽고 말씀의 빛 발하지 못함", "하늘 장막"], answer: 0, meaning: "죄 사함, 유월절 양식", reference: "출 12:1~14, 히 10장, 요 6장, 눅 22:14~20, 계 1:5~6, 계 12:11" },
+          { verse: "계 5:10", text: "저희로 우리 하나님 앞에서 [나라와 제사장]을 삼으셨으니...", word: "나라와 제사장", options: ["선민 장막 교인들", "12지파 인 맞은 144,000명", "네 생물의 심판"], answer: 1, meaning: "12지파 인 맞은 144,000명", reference: "계 1:5~6, 계 5:9~10, 계 12:11, 계 7장, 계 14장" },
+          { verse: "계 5:10", text: "저희가 [땅에서 왕 노릇] 하리로다 하더라", word: "땅에서 왕 노릇", options: ["육체뿐인 이방 소속이 됨", "영계의 성령이 떠나감, 일곱 금촛대 장막이 원래 있던 자리에서 이전됨", "교회를 치리함, [실상] 하나님의 씨로 나서 추수되고 인 맞아 12지파에 소속되어 새 노래를 배우고 부르는 144,000명"], answer: 2, meaning: "교회를 치리함, [실상] 하나님의 씨로 나서 추수되고 인 맞아 12지파에 소속되어 새 노래를 배우고 부르는 144,000명", reference: "계 20:4~6" },
+          { verse: "계 5:11", text: "내가 또 보고 들으매 보좌와 생물들과 장로들을 둘러 선 많은 [천사]의 음성이 있으니...", word: "천사", options: ["시 103:20~22, 단 7:10, 히 1:14", "[실상] 세상 가운데 있는 장막성전 지교회들", "이방 소속으로 이전됨"], answer: 0, meaning: "시 103:20~22, 단 7:10, 히 1:14", reference: "" },
+          { verse: "계 5:11", text: "[그 수가 만만이요 천천]이라", word: "그 수가 만만이요 천천", options: ["교회의 중진들,일곱 금촛대 장막의 사람들", "수가 많음", "음부 곧 무저갱, 이방 소굴, [실상] 청지기교육원"], answer: 1, meaning: "수가 많음", reference: "시 68:17, 삼상 18:7" },
+          { verse: "계 5:13~14", text: "가로되 보좌에 앉으신 이와 어린양에게 [찬송과 존귀와 영광과 능력을 세세토록 돌릴지어다 하니 네 생물이 가로되 아멘 하고 장로들은 엎드려 경배하더라]", word: "찬송과 존귀와 영광과 능력을 세세토록 돌릴지어다 하니 네 생물이 가로되 아멘 하고 장로들은 엎드려 경배하더라", options: ["거짓 목자 일곱, 이방 교단(교회)", "이방 목자", "이유: 뜻이 하늘에서 이룬 것같이 땅에서도 이루어지기 때문"], answer: 2, meaning: "이유: 뜻이 하늘에서 이룬 것같이 땅에서도 이루어지기 때문", reference: "마 6:10, 계 4:8~11, 계 19:1~6" }
+        ]
+      },
+      6: {
+        title: "계시록 6장",
+        desc: "배도한 선천 해·달·별에 대한 심판",
+        questions: [
+          { verse: "계 6:1", text: "[내가 보매] 어린양이 일곱 인 중에 하나를 떼시는데...", word: "내가 보매", options: ["음부의 조직인 이방 교단과 목자의 소속이 됨", "사도 요한, [실상] 새요한", "이유: 예수님과의 언약을 배도하고 이방과 손을 잡았으므로 하나님의 진노가 두려웠기 때문"], answer: 1, meaning: "사도 요한, [실상] 새요한", reference: "계 1:2, 계 22:8, 16" },
+          { verse: "계 6:1", text: "어린양이 [일곱 인(印)] 중에 하나를 떼시는데...", word: "일곱 인(印)", options: ["비유로 감추신 계시록의 말씀", "배도한 선민을 심판하는 멸망의 때", "사도 요한 하나님의 보좌를 환상으로 봄"], answer: 0, meaning: "비유로 감추신 계시록의 말씀", reference: "※ 인 하나님의 말씀, 욥 33:16" },
+          { verse: "계 6:1", text: "일곱 인 [중에 하나를 떼시는]데 그 때에 내가 들으니...", word: "중에 하나를 떼시는", options: ["거룩한 성 새 예루살렘의 문", "영안으로 본 것", "예언을 이루어 실체를 나타내는 계시(啓示)"], answer: 2, meaning: "예언을 이루어 실체를 나타내는 계시(啓示)", reference: "계 1:1, 계 8:1" },
+          { verse: "계 6:1", text: "[네 생물] 중에 하나가 우뢰소리 같이 말하되 오라 하기로", word: "네 생물", options: ["하나님", "계 4장의 네 천사장", "천지 창조주 상징"], answer: 1, meaning: "계 4장의 네 천사장", reference: "겔 1장, 겔 10장, 슥 6:1, 5" },
+          { verse: "계 6:2", text: "내가 이에 보니 [흰 말]이 있는데...", word: "흰 말", options: ["육, [실상] 새요한", "하나님의 언약 상징", "시들지 않음"], answer: 0, meaning: "육, [실상] 새요한", reference: "사 31:3 ※ 천사들, 슥 6:1~4" },
+          { verse: "계 6:2", text: "흰 말이 있는데 [그 탄자]가 활을 가졌고...", word: "그 탄자", options: ["하나님의 언약이 영원함", "영, 예수님과 그에게 속한 영들", "중책을 가진 자가 앉는 자리"], answer: 1, meaning: "영, 예수님과 그에게 속한 영들", reference: "계 19:11~16" },
+          { verse: "계 6:2", text: "그 탄자가 [활]을 가졌고 면류관을 받고 나가서...", word: "활", options: ["24영, 문관(文官), 행정 담당", "의로움", "심판의 말씀, 누구를 심판: 배도한 장막 성도"], answer: 2, meaning: "심판의 말씀, 누구를 심판: 배도한 장막 성도", reference: "애 2:4, 합 3:8~9, 시 64:7, 요 12:48" },
+          { verse: "계 6:2", text: "면류관을 받고 나가서 [이기고] 또 이기려고 하더라", word: "이기고", options: ["초림 때", "영광스러움", "영들이 빠르게 활동하는 모습"], answer: 0, meaning: "초림 때", reference: "요 16:33, ※ 하나님께서 봉한 책을 주신 이유, 계 5:6" },
+          { verse: "계 6:2", text: "나가서 이기고 [또 이기려고] 하더라", word: "또 이기려고", options: ["정사(政事)하는 소리", "⑤ 계시록 성취 때", "말씀으로 무지한 심령을 밝히기 때문"], answer: 1, meaning: "⑤ 계시록 성취 때", reference: "계 17:14, 계 19:11~16" },
+          { verse: "계 6:4", text: "그 탄 자가 허락을 받아 [땅]에서 화평을 제하여 버리며...", word: "땅", options: ["하나님의 말씀을 대언하는 일곱 사자", "배도한 일곱 금 촛대 장막 성도", "흠도 티도 없이 온전함"], answer: 1, meaning: "배도한 일곱 금 촛대 장막 성도", reference: "계 2~3장, 계 13장" },
+          { verse: "계 6:4", text: "땅에서 [화평을 제하여 버리며] 서로 죽이게 하고...", word: "화평을 제하여 버리며", options: ["속사람을 씻어 주는, 보좌 앞 열린 책의 말씀", "천군(軍)들이 시중들고 시위함", "시험에 빠져 서로 미워하는 것"], answer: 2, meaning: "시험에 빠져 서로 미워하는 것", reference: "마 24:10" },
+          { verse: "계 6:4", text: "화평을 제하여 버리며 [서로 죽이게 하고]...", word: "서로 죽이게 하고", options: ["거짓 목자에게 내어주며 서로의 영을 해하는 것", "네 천사장, 무관(武官), 심판 담당", "천천만만의 천사들"], answer: 0, meaning: "거짓 목자에게 내어주며 서로의 영을 해하는 것", reference: "마 10:21" },
+          { verse: "계 6:4", text: "서로 죽이게 하고 또 [큰 칼]을 받았더라", word: "큰 칼", options: ["말씀을 깨닫지 못하는 짐승 같은 자 심판", "심판의 말씀", "마음 밭을 갈고 가라지를 뽑는 심판"], answer: 1, meaning: "심판의 말씀", reference: "마 10:34, 히 4:12, 엡 6:10~17" },
+          { verse: "계 6:4", text: "또 큰 칼을 [받았더라]", word: "받았더라", options: ["계 4장 한쪽 면만 봄, 겔 1장: 사방 모습을 봄", "지각을 사용하여 참과 거짓을 심판", "분쟁케 하는 칼을 배도자들에게 내려 서로 치게 함"], answer: 2, meaning: "분쟁케 하는 칼을 배도자들에게 내려 서로 치게 함", reference: "겔 9:6" },
+          { verse: "계 6:5", text: "그 탄 자가 손에 [저울]을 가졌더라", word: "저울", options: ["믿음과 행실을 달아 보는 하나님의 말씀", "영을 심판", "천사장을 돕는 여섯 장로"], answer: 0, meaning: "믿음과 행실을 달아 보는 하나님의 말씀", reference: "잠 24:12, 시 62:9, 욥 31:6, 삼상 2:3, 단 5:24~28, 요 12:48" },
+          { verse: "계 6:6", text: "가로되 [한 데나리온]에 밀 한 되요 한 데나리온에 보리 석 되로다...", word: "한 데나리온", options: ["언제: 계 21장 성취 때, 어디에: 이긴자가 있는 새 하늘 새 땅 12지파", "은전: 변치 않는 진리의 말씀", "영광을 하나님께 돌림"], answer: 1, meaning: "은전: 변치 않는 진리의 말씀", reference: "시 12:6, 마 25:15, 계 3:18" },
+          { verse: "계 6:6", text: "가로되 한 데나리온에 [밀 한 되요 한 데나리온에 보리 석 되]로다", word: "밀 한 되요 한 데나리온에 보리 석 되", options: ["말씀의 근본이신 창조주 하나님", "하나님께서 기록하신 요한계시록", "믿음의 씨로 남은 성도, 계 7장의 영적 새 이스라엘 창조의 씨"], answer: 2, meaning: "믿음의 씨로 남은 성도, 계 7장의 영적 새 이스라엘 창조의 씨", reference: "사 1:8~9, 27, 사 6:13, 사 10:19, 사 17:4~6, 사 28:24~25, 렘 23:28, 계 3:4, 계 12:11, 계 15:2~5" },
+          { verse: "계 6:6", text: "또 [감람유]와 포도주는 해치 말라 하더라", word: "감람유", options: ["증인의 증거의 말씀", "비유와 일곱 인으로 감추심", "천상천하"], answer: 0, meaning: "증인의 증거의 말씀", reference: "슥 4:11~14, 계 11:3~4, 마 25:8" },
+          { verse: "계 6:6", text: "또 감람유와 [포도주]는 해치 말라 하더라", word: "포도주", options: ["이유: 인을 떼어 이루지 못하면 구원이 없기 때문", "예수님의 말씀 ↔ 음행의 포도주", "예수님"], answer: 1, meaning: "예수님의 말씀 ↔ 음행의 포도주", reference: "요 15:1, 사 55:1, 계 17:2 계 18:3" },
+          { verse: "계 6:6", text: "또 감람유와 포도주는 [해치 말라] 하더라", word: "해치 말라", options: ["인을 뗄 수 있는 조건: 이김", "예언을 이루어 실체를 나타냄", "이유: 없애야 할 것은 참된 증거의 말씀이 아님, ※ 인 맞지 아니한 자만 해하라"], answer: 2, meaning: "이유: 없애야 할 것은 참된 증거의 말씀이 아님, ※ 인 맞지 아니한 자만 해하라", reference: "계 9:4" },
+          { verse: "계 6:8", text: "그 탄 자의 [이름은 사망]이니...", word: "이름은 사망", options: ["죽이는 사명을 받은 것", "새로 세운 일곱 권세자", "예수님과 함께 역사하는 하나님의 일곱 영"], answer: 0, meaning: "죽이는 사명을 받은 것", reference: "계 2:23" },
+          { verse: "계 6:8", text: "이름은 사망이니 [음부]가 그 뒤를 따르더라", word: "음부", options: ["하나님 → 예수님", "지옥, 지옥사자", "예수님과 함께 역사함"], answer: 1, meaning: "지옥, 지옥사자", reference: "눅 16:23~24, 히 2:14, 계 20:13~14" },
+          { verse: "계 6:8", text: "음부가 [그 뒤를 따르더라]", word: "그 뒤를 따르더라", options: ["성경", "말씀 가진 사람", "이유: 죽임 당한 자를 데려가기 위함"], answer: 2, meaning: "이유: 죽임 당한 자를 데려가기 위함", reference: "겔 9:1~6" },
+          { verse: "계 6:8", text: "저희가 [땅 사분 일의 권세]를 얻어 검과 흉년과 사망과 땅의 짐승으로써 죽이더라", word: "땅 사분 일의 권세", options: ["일곱 금촛대 장막 성도 1/4을 죽이는 권한", "※ 불: 말씀, 향연: 기도의 상달", "계시록이 성취된 실상의 복음"], answer: 0, meaning: "일곱 금촛대 장막 성도 1/4을 죽이는 권한 → 계 8, 9, 12장에서 1/3씩 다 죽음", reference: "겔 5장" },
+          { verse: "계 6:8", text: "권세를 얻어 [검]과 흉년과 사망과 땅의 짐승으로써 죽이더라", word: "검", options: ["각 교단·교리·교인·교회", "심판의 말씀", "죄 사함, 유월절 양식"], answer: 1, meaning: "심판의 말씀", reference: "엡 6:17, 히 4:12" },
+          { verse: "계 6:8", text: "권세를 얻어 검과 [흉년]과 사망과 땅의 짐승으로써 죽이더라", word: "흉년", options: ["12지파 인 맞은 144,000명", "교회를 치리함", "말씀이 없는 영적 빈곤"], answer: 2, meaning: "말씀이 없는 영적 빈곤", reference: "암 8:11, 마 24:7" },
+          { verse: "계 6:8", text: "권세를 얻어 검과 흉년과 [사망]과 땅의 짐승으로써 죽이더라", word: "사망", options: ["영을 죽이는 것", "천사", "수가 많음"], answer: 0, meaning: "영을 죽이는 것", reference: "겔 18:4" },
+          { verse: "계 6:8", text: "검과 흉년과 사망과 [땅의 짐승]으로써 죽이더라", word: "땅의 짐승", options: ["이유: 뜻이 하늘에서 이룬 것같이 땅에서도 이루어지기 때문", "음부에 속한 일곱 금촛대 장막 출신의 멸망자 [실상] 거짓 목자 '뱀 씨'", "사도 요한 하나님의 보좌를 환상으로 봄"], answer: 1, meaning: "음부에 속한 일곱 금촛대 장막 출신의 멸망자 [실상] 거짓 목자 '뱀 씨'(가명)", reference: "계 13:11, 계 17:8, 11~13" },
+          { verse: "계 6:8", text: "사망과 땅의 짐승으로써 [죽이더라]", word: "죽이더라", options: ["무엇으로: 이방을 들어 심판, 누구를: 배도한 일곱 금 촛대 장막 성도", "비유로 감추신 계시록의 말씀", "예언을 이루어 실체를 나타내는 계시(啓示)"], answer: 0, meaning: "무엇으로: 이방을 들어 심판, 누구를: 배도한 일곱 금 촛대 장막 성도", reference: "사 10:5~6, 단 7:2~3" },
+          { verse: "계 6:9", text: "[하나님의 말씀과 저희의 가진 증거를 인하여 죽임을 당한 영혼들]이 제단 아래 있어", word: "하나님의 말씀과 저희의 가진 증거를 인하여 죽임을 당한 영혼들", options: ["계 4장의 네 천사장", "순교한 영혼들", "육, [실상] 새요한"], answer: 1, meaning: "순교한 영혼들", reference: "살전 4:14, 계 16:5~7, 계 20:4" },
+          { verse: "계 6:9", text: "죽임을 당한 영혼들이 [제단 아래] 있어", word: "제단 아래", options: ["영, 예수님과 그에게 속한 영들", "심판의 말씀", "보좌 앞 네 생물이 있는 곳"], answer: 2, meaning: "보좌 앞 네 생물이 있는 곳", reference: "계 4장" },
+          { verse: "계 6:10", text: "거룩하고 참되신 대주재여 [땅에 거하는 자들]을 심판하여...", word: "땅에 거하는 자들", options: ["사단이 함께하는 멸망자들", "초림 때", "⑤ 계시록 성취 때"], answer: 0, meaning: "사단이 함께하는 멸망자들", reference: "계 2:13, 계 13장, 계 17~18장" },
+          { verse: "계 6:10", text: "땅에 거하는 자들을 [심판]하여...", word: "심판", options: ["배도한 일곱 금 촛대 장막 성도", "사단의 정체를 드러내는 것", "시험에 빠져 서로 미워하는 것"], answer: 1, meaning: "사단의 정체를 드러내는 것" },
+          { verse: "계 6:10", text: "[우리 피를 신원(伸寃)하여 주지 아니하시기를 어느 때]까지 하시려나이까 하니", word: "우리 피를 신원(伸寃)하여 주지 아니하시기를 어느 때", options: ["거짓 목자에게 내어주며 서로의 영을 해하는 것", "심판의 말씀", "계 16~19장 멸망자 심판에서 응함, ※ 이유: 순교자들을 죽인 사단을 심판하는 것은 계시록 성취 때 멸망자를 심판함으로 가능함"], answer: 2, meaning: "계 16~19장 멸망자 심판에서 응함, ※ 이유: 순교자들을 죽인 사단을 심판하는 것은 계시록 성취 때 멸망자를 심판함으로 가능함", reference: "계 18:20, 계 18:24, 마 23:29~34" },
+          { verse: "계 6:11", text: "각각 저희에게 [흰 두루마기를 주시며] 가라사대...", word: "흰 두루마기를 주시며", options: ["옳은 행실 인정", "분쟁케 하는 칼을 배도자들에게 내려 서로 치게 함", "믿음과 행실을 달아 보는 하나님의 말씀"], answer: 0, meaning: "옳은 행실 인정", reference: "계 19:8" },
+          { verse: "계 6:11", text: "가라사대 아직 잠시 동안 쉬되 [저희] 동무 종들과 형제들도...", word: "저희", options: ["은전: 변치 않는 진리의 말씀", "순교자들", "믿음의 씨로 남은 성도, 계 7장의 영적 새 이스라엘 창조의 씨"], answer: 1, meaning: "순교자들" },
+          { verse: "계 6:11", text: "저희 [동무 종들과 형제들]도 자기처럼 죽임을 받아...", word: "동무 종들과 형제들", options: ["증인의 증거의 말씀", "예수님의 말씀", "배도한 일곱 금촛대 장막의 목자와 성도들"], answer: 2, meaning: "배도한 일곱 금촛대 장막의 목자와 성도들", reference: "이유: 시대는 다르지만 하나님의 말씀으로 난 믿음의 형제들이기 때문" },
+          { verse: "계 6:11", text: "자기처럼 [죽임을 받아 그 수가 차기까지] 하라 하시더라", word: "죽임을 받아 그 수가 차기까지", options: ["42달간 1/3씩 영이 모두 죽게 됨", "이유: 없애야 할 것은 참된 증거의 말씀이 아님", "죽이는 사명을 받은 것"], answer: 0, meaning: "42달간 1/3씩 영이 모두 죽게 됨", reference: "계 8, 9, 12장" },
+          { verse: "계 6:12", text: "내가 보니 여섯째 인을 떼실 때에 [큰 지진]이 나며...", word: "큰 지진", options: ["지옥, 지옥사자", "일곱 금 촛대 장막 성도들의 마음이 흔들림", "이유: 죽임 당한 자를 데려가기 위함"], answer: 1, meaning: "일곱 금 촛대 장막 성도들의 마음이 흔들림", reference: "창 3:19, 계 13:3, 마 24:7, 계 8:5" },
+          { verse: "계 6:12", text: "[해]가 총담 같이 검어지고...", word: "해", options: ["일곱 금촛대 장막 성도 1/4을 죽이는 권한", "심판의 말씀", "선민 장막 목자"], answer: 2, meaning: "선민 장막 목자", reference: "시 119:105, 계 13:6, 창 37:9~11" },
+          { verse: "계 6:12", text: "해가 [총담 같이 검어지고]...", word: "총담 같이 검어지고", options: ["심령이 어두워져 말씀이 나오지 않음", "말씀이 없는 영적 빈곤", "영을 죽이는 것"], answer: 0, meaning: "심령이 어두워져 말씀이 나오지 않음", reference: "사 24:1~2, 23" },
+          { verse: "계 6:12", text: "온 [달]이 피 같이 되며", word: "달", options: ["음부에 속한 일곱 금촛대 장막 출신의 멸망자", "선민 장막 전도자", "무엇으로: 이방을 들어 심판, 누구를: 배도한 일곱 금 촛대 장막 성도"], answer: 1, meaning: "선민 장막 전도자" },
+          { verse: "계 6:12", text: "온 달이 [피] 같이 되며", word: "피", options: ["순교한 영혼들", "보좌 앞 네 생물이 있는 곳", "짐승의 피"], answer: 2, meaning: "짐승의 피", reference: "계 16:4" },
+          { verse: "계 6:12", text: "온 달이 피 [같이 되며]", word: "같이 되며", options: ["사명이 죽고 말씀의 빛 발하지 못함", "사단이 함께하는 멸망자들", "사단의 정체를 드러내는 것"], answer: 0, meaning: "사명이 죽고 말씀의 빛 발하지 못함" },
+          { verse: "계 6:13~14", text: "[하늘]의 별들이 무화과나무가 대풍에 흔들려 선 과실이 떨어지는 것같이 땅에 떨어지며 [하늘]은 종이 축이 말리는 것같이 떠나가고", word: "하늘", options: ["계 16~19장 멸망자 심판에서 응함", "하늘 장막", "옳은 행실 인정"], answer: 1, meaning: "하늘 장막", reference: "창 37:9~11, 계 2~3장, 계 8:12, 계 12:1, 계 13:6" },
+          { verse: "계 6:13", text: "하늘의 [별들]이 무화과나무가 대풍에 흔들려...", word: "별들", options: ["순교자들", "배도한 일곱 금촛대 장막의 목자와 성도들", "선민 장막 교인들"], answer: 2, meaning: "선민 장막 교인들" },
+          { verse: "계 6:13", text: "무화과나무가 [대풍]에 흔들려 선 과실이 떨어지는 것같이...", word: "대풍", options: ["네 생물의 심판", "42달간 1/3씩 영이 모두 죽게 됨", "일곱 금 촛대 장막 성도들의 마음이 흔들림"], answer: 0, meaning: "네 생물의 심판", reference: "단 7:2, 슥 6:4~5" },
+          { verse: "계 6:13", text: "선 과실이 떨어지는 것같이 [땅에 떨어지며]", word: "땅에 떨어지며", options: ["선민 장막 목자", "육체뿐인 이방 소속이 됨", "심령이 어두워져 말씀이 나오지 않음"], answer: 1, meaning: "육체뿐인 이방 소속이 됨", reference: "렘 17:13, 갈 3:3" },
+          { verse: "계 6:14", text: "[하늘은 종이 축이 말리는 것같이 떠나가고]...", word: "하늘은 종이 축이 말리는 것같이 떠나가고", options: ["선민 장막 전도자", "짐승의 피", "영계의 성령이 떠나감, 일곱 금촛대 장막이 원래 있던 자리에서 이전됨"], answer: 2, meaning: "영계의 성령이 떠나감, 일곱 금촛대 장막이 원래 있던 자리에서 이전됨" },
+          { verse: "계 6:14", text: "[각 산과 섬]이 제자리에서 옮기우매", word: "각 산과 섬", options: ["[실상] 세상 가운데 있는 장막성전 지교회들", "사명이 죽고 말씀의 빛 발하지 못함", "하늘 장막"], answer: 0, meaning: "[실상] 세상 가운데 있는 장막성전 지교회들", reference: "계 17:15" },
+          { verse: "계 6:14", text: "각 산과 섬이 [제자리에서 옮기우매]", word: "제자리에서 옮기우매", options: ["선민 장막 교인들", "이방 소속으로 이전됨 [실상] 약 80여 개의 지교회가 모두 장로교 간판을 달게 됨", "네 생물의 심판"], answer: 1, meaning: "이방 소속으로 이전됨, [실상] 1980년 9월 창립 14년(왕하 18:13), 장막성전 전 제직(諸職) 총사퇴. 약 80여 개의 지교회가 모두 장로교의 간판(이삭 장로교회, 암 7:9)을 달게 됨.", reference: "렘 6:12~13, 겔 36:1~4, 암 7:15~17" },
+          { verse: "계 6:15", text: "[땅의 임금들과 왕족들과 장군들과 부자들과 강한 자들과 각 종과 자주자]가 굴과 산 바위 틈에 숨어", word: "땅의 임금들과 왕족들과 장군들과 부자들과 강한 자들과 각 종과 자주자", options: ["육체뿐인 이방 소속이 됨", "영계의 성령이 떠나감", "교회의 중진들, 일곱 금촛대 장막의 사람들"], answer: 2, meaning: "교회의 중진들, 일곱 금촛대 장막의 사람들", reference: "창 3:19, 갈 3:3" },
+          { verse: "계 6:15", text: "...자주자가 [굴]과 산 바위 틈에 숨어", word: "굴", options: ["음부 곧 무저갱, 이방 소굴, [실상] 청지기교육원", "[실상] 세상 가운데 있는 장막성전 지교회들", "이방 소속으로 이전됨"], answer: 0, meaning: "음부 곧 무저갱, 이방 소굴, [실상] 청지기교육원", reference: "사 2:19, 계 9:2~3" },
+          { verse: "계 6:15", text: "...자주자가 굴과 [산] 바위 틈에 숨어", word: "산", options: ["교회의 중진들,일곱 금촛대 장막의 사람들", "거짓 목자 일곱, 이방 교단(교회)", "음부 곧 무저갱, 이방 소굴"], answer: 1, meaning: "거짓 목자 일곱, 이방 교단(교회)", reference: "계 17:9~10, 렘 51:25" },
+          { verse: "계 6:15", text: "...자주자가 굴과 산 [바위] 틈에 숨어", word: "바위", options: ["거짓 목자 일곱, 이방 교단(교회)", "음부 조직인 이방 교단과 목자의 소속이 됨", "이방 목자"], answer: 2, meaning: "이방 목자", reference: "신 32:31" },
+          { verse: "계 6:15", text: "굴과 산 바위 [틈에 숨어]", word: "틈에 숨어", options: ["음부의 조직인 이방 교단과 목자의 소속이 됨", "이유: 예수님과의 언약을 배도하고 이방과 손을 잡았으므로", "배도한 선민을 심판하는 멸망의 때"], answer: 0, meaning: "음부의 조직인 이방 교단과 목자의 소속이 됨", reference: "창 3:22~24, 사 28:15, 마 8:12" },
+          { verse: "계 6:16", text: "산과 바위에게 이르되 우리 위에 떨어져 [보좌에 앉으신 이의 낯에서와 어린양의 진노에서 우리를 가리우라]", word: "보좌에 앉으신 이의 낯에서와 어린양의 진노에서 우리를 가리우라", options: ["이방 목자", "이유: 예수님과의 언약을 배도하고 이방과 손을 잡았으므로 하나님의 진노가 두려웠기 때문", "음부의 조직인 이방 교단과 목자의 소속이 됨"], answer: 1, meaning: "이유: 예수님과의 언약을 배도하고 이방과 손을 잡았으므로 하나님의 진노가 두려웠기 때문", reference: "사 2:6, 렘 5:19, 렘 22:8~9 회개하고 싸워 이겨야 했음, 계 2~3장" },
+          { verse: "계 6:17", text: "그들의 [진노의 큰 날]이 이르렀으니 누가 능히 서리요 하더라", word: "진노의 큰 날", options: ["배도한 선민을 심판하는 멸망의 때", "이유: 예수님과의 언약을 배도하고 이방과 손을 잡았으므로", "이방 목자"], answer: 0, meaning: "배도한 선민을 심판하는 멸망의 때", reference: "계 8~9장" }
+        ]
+      }
+    };
+
+    // --- 메인 App 컴포넌트 ---
+    function App() {
+      const [screen, setScreen] = useState('home'); 
+      const [chapter, setChapter] = useState(null);
+      const [qIndex, setQIndex] = useState(0);
+      
+      const [score, setScore] = useState(0);
+      const [earnedStamps, setEarnedStamps] = useState(new Set());
+      const [selectedIdx, setSelectedIdx] = useState(null);
+      const [showResult, setShowResult] = useState(false);
+      const [isCorrect, setIsCorrect] = useState(false);
+
+      const currentChapterData = chapter ? quizData[chapter] : null;
+      const totalQuestions = currentChapterData ? currentChapterData.questions.length : 0;
+      const currentQuestion = currentChapterData ? currentChapterData.questions[qIndex] : null;
+
+      const handleSelectChapter = (ch) => {
+        setChapter(ch);
+        setQIndex(0);
+        setScore(0);
+        setEarnedStamps(new Set());
+        setSelectedIdx(null);
+        setShowResult(false);
+        setScreen('quiz');
+      };
+
+      const handleSelectOption = (idx) => {
+        if (showResult) return; 
+        
+        setSelectedIdx(idx);
+        const correct = idx === currentQuestion.answer;
+        setIsCorrect(correct);
+        setShowResult(true);
+
+        if (correct && !earnedStamps.has(qIndex)) {
+          setScore(prev => prev + 1);
+          setEarnedStamps(prev => new Set(prev).add(qIndex));
+        }
+      };
+
+      const handleNext = () => {
+        if (qIndex < totalQuestions - 1) {
+          setQIndex(prev => prev + 1);
+          setSelectedIdx(null);
+          setShowResult(false);
+        } else {
+          alert("해당 장의 모든 문제를 풀었습니다!");
+          setScreen('home');
+        }
+      };
+
+      const handlePrev = () => {
+        if (qIndex > 0) {
+          setQIndex(prev => prev - 1);
+          setSelectedIdx(null);
+          setShowResult(false);
+        }
+      };
+
+      const renderHighlightedText = (text, word) => {
+        const parts = text.split(`[${word}]`);
+        return (
+          <span className="leading-relaxed">
+            {parts.map((part, i) => (
+              <Fragment key={i}>
+                {part}
+                {i < parts.length - 1 && (
+                  <span className="bg-indigo-100 text-indigo-900 font-extrabold px-1.5 rounded mx-0.5">
+                    {word}
+                  </span>
+                )}
+              </Fragment>
+            ))}
+          </span>
+        );
+      };
+
+      // --- 화면 렌더링: 홈 화면 ---
+      if (screen === 'home') {
+        return (
+          <div className="w-full h-[100dvh] bg-white flex flex-col items-center pt-20 px-6 custom-font overflow-y-auto">
+            <div className="w-20 h-20 rounded-full bg-indigo-50 border-[6px] border-indigo-50 flex items-center justify-center shadow-[0_0_0_2px_rgba(224,231,255,1)] mb-8 shrink-0">
+              <BookOpen size={40} className="text-indigo-600" strokeWidth={2} />
+            </div>
+            
+            <h1 className="text-2xl font-black text-slate-900 mb-2 tracking-tight shrink-0">계 4~6장 본문의 뜻과 실상</h1>
+            <p className="text-indigo-600 font-extrabold mb-10 text-[15px] shrink-0">원하는 장을 선택하여 시작하세요.</p>
+
+            <div className="w-full max-w-md space-y-4 pb-10">
+              <button onClick={() => handleSelectChapter(4)} className="w-full bg-white border-2 border-indigo-100 hover:bg-indigo-50 rounded-2xl p-5 flex items-center transition-colors text-left">
+                <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 font-black flex items-center justify-center shrink-0 mr-4">4</div>
+                <div className="flex-1">
+                  <h2 className="text-indigo-800 font-black text-lg mb-1">{quizData[4].title}</h2>
+                  <p className="text-slate-600 font-bold text-[13px]">{quizData[4].desc}</p>
+                </div>
+                <ChevronRight className="text-indigo-400 shrink-0" strokeWidth={3} size={20} />
+              </button>
+
+              <button onClick={() => handleSelectChapter(5)} className="w-full bg-white border-2 border-emerald-100 hover:bg-emerald-50 rounded-2xl p-5 flex items-center transition-colors text-left">
+                <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 font-black flex items-center justify-center shrink-0 mr-4">5</div>
+                <div className="flex-1">
+                  <h2 className="text-emerald-800 font-black text-lg mb-1">{quizData[5].title}</h2>
+                  <p className="text-slate-600 font-bold text-[13px]">{quizData[5].desc}</p>
+                </div>
+                <ChevronRight className="text-emerald-400 shrink-0" strokeWidth={3} size={20} />
+              </button>
+
+              <button onClick={() => handleSelectChapter(6)} className="w-full bg-white border-2 border-rose-100 hover:bg-rose-50 rounded-2xl p-5 flex items-center transition-colors text-left">
+                <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 font-black flex items-center justify-center shrink-0 mr-4">6</div>
+                <div className="flex-1">
+                  <h2 className="text-rose-800 font-black text-lg mb-1">{quizData[6].title}</h2>
+                  <p className="text-slate-600 font-bold text-[13px]">{quizData[6].desc}</p>
+                </div>
+                <ChevronRight className="text-rose-400 shrink-0" strokeWidth={3} size={20} />
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      // --- 화면 렌더링: 퀴즈 화면 ---
+      return (
+        <div className="w-full h-[100dvh] bg-slate-50 flex flex-col custom-font relative overflow-hidden">
+          {/* 헤더 */}
+          <div className="h-14 bg-white flex items-center justify-between px-4 border-b shrink-0 relative z-10">
+            <button onClick={() => setScreen('home')} className="p-2 -ml-2 text-slate-400 hover:text-slate-600">
+              <X strokeWidth={2.5} size={24} />
+            </button>
+            <div className="flex flex-col items-center">
+              <span className="text-indigo-500 font-extrabold text-[12px] leading-tight mb-0.5">계 {chapter}장</span>
+              <div className="text-sm font-black tracking-widest">
+                <span className="text-indigo-800 text-[17px]">{qIndex + 1}</span> <span className="text-slate-400">/ {totalQuestions}</span>
+              </div>
+            </div>
+            <div className="w-10"></div> 
+          </div>
+
+          {/* 도장(인) 현황 바 */}
+          <div className="bg-white px-4 py-3 border-b flex items-center gap-3 shrink-0 relative z-10">
+            <div className="w-[34px] h-[34px] rounded-full border-[2.5px] border-red-500 text-red-500 flex items-center justify-center font-black text-[14px] tracking-tighter">
+              인
+            </div>
+            <div className="font-black">
+              <span className="text-emerald-600 text-[19px]">{score}</span>
+              <span className="text-slate-400 text-[15px]"> / {totalQuestions} 획득</span>
+            </div>
+          </div>
+
+          {/* 스크롤 영역 (문제 및 보기) */}
+          <div className="flex-1 overflow-y-auto p-4 pb-32">
+            <div className="w-full max-w-md mx-auto">
+              {/* 본문 카드 */}
+              <div className="bg-indigo-50/80 border border-indigo-100 rounded-2xl p-5 mb-4 shadow-sm">
+                <div className="flex items-center gap-2 mb-3 text-indigo-600 font-black text-[15px]">
+                  <BookOpen strokeWidth={2.5} size={18} />
+                  <span>{currentQuestion.verse}</span>
+                </div>
+                <div className="text-slate-900 font-extrabold text-[15px] break-keep">
+                  {renderHighlightedText(currentQuestion.text, currentQuestion.word)}
+                </div>
+              </div>
+
+              {/* 문제 키워드 카드 */}
+              <div className="bg-white border rounded-2xl p-6 mb-4 shadow-sm flex flex-col items-center">
+                <span className="text-slate-400 text-[13px] font-black self-start mb-4">문제</span>
+                <h2 className="text-3xl font-black text-slate-900 tracking-tight mb-4">{currentQuestion.word}</h2>
+              </div>
+
+              {/* 선택지 리스트 */}
+              <div className="space-y-3">
+                {currentQuestion.options.map((option, idx) => {
+                  let btnClass = "w-full border-2 rounded-2xl p-4 flex items-center text-left transition-all outline-none ";
+                  let numClass = "w-[34px] h-[34px] rounded-full flex items-center justify-center text-[15px] font-black shrink-0 mr-4 ";
+                  
+                  if (showResult && selectedIdx === idx) {
+                    if (isCorrect) {
+                      btnClass += "bg-emerald-500 border-emerald-500 text-white shadow-md";
+                      numClass += "bg-emerald-600 text-white";
+                    } else {
+                      btnClass += "bg-rose-500 border-rose-500 text-white shadow-md";
+                      numClass += "bg-rose-600 text-white";
+                    }
+                  } else if (showResult && idx === currentQuestion.answer) {
+                    btnClass += "bg-white border-emerald-300 text-emerald-700";
+                    numClass += "bg-emerald-100 text-emerald-600";
+                  } else {
+                    btnClass += "bg-white border-slate-200 text-slate-800 hover:border-indigo-200 active:bg-slate-100";
+                    numClass += "bg-slate-100 text-slate-400";
+                  }
+
+                  return (
+                    <button 
+                      key={idx} 
+                      disabled={showResult}
+                      onClick={() => handleSelectOption(idx)}
+                      className={btnClass}
+                    >
+                      <div className={numClass}>{idx + 1}</div>
+                      <span className="font-extrabold flex-1 text-[15px] leading-snug break-keep">{option}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 하단 네비게이션 버튼 */}
+              {!showResult && (
+                <div className="flex gap-3 mt-6">
+                  <button 
+                    onClick={handlePrev}
+                    disabled={qIndex === 0}
+                    className={`flex-1 py-4 rounded-xl font-extrabold flex justify-center items-center gap-2 transition-colors outline-none
+                      ${qIndex === 0 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white border-2 border-slate-200 text-slate-600 hover:bg-slate-50 active:bg-slate-100'}`}
+                  >
+                    <ChevronLeft strokeWidth={3} size={20} /> 이전 문제
+                  </button>
+                  <button 
+                    onClick={handleNext}
+                    className="flex-1 bg-indigo-50 text-indigo-700 py-4 rounded-xl font-extrabold flex justify-center items-center gap-2 hover:bg-indigo-100 active:bg-indigo-200 transition-colors outline-none"
+                  >
+                    다음 문제 <ChevronRight strokeWidth={3} size={20} />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 정답 확인 바텀 시트 */}
+          {showResult && (
+            <div className="absolute inset-x-0 bottom-0 z-50 animate-slide-up flex justify-center">
+              <div className="absolute inset-0 bg-black/5 -z-10 -top-[100vh]"></div> 
+              
+              <div className="bg-white w-full max-w-md rounded-t-3xl p-6 pb-8 shadow-[0_-10px_40px_rgba(0,0,0,0.1)] border-t border-slate-100">
+                <div className="flex items-start gap-4 mb-4">
+                  {isCorrect ? (
+                    <div className="w-[52px] h-[52px] rounded-full bg-emerald-100 text-emerald-500 flex items-center justify-center shrink-0">
+                      <CheckCircle2 strokeWidth={2.5} size={36} />
+                    </div>
+                  ) : (
+                    <div className="w-[52px] h-[52px] rounded-full bg-rose-100 text-rose-500 flex items-center justify-center shrink-0">
+                      <XCircle strokeWidth={2.5} size={36} />
+                    </div>
+                  )}
+                  
+                  <div className="flex-1 pt-1">
+                    <h3 className={`text-[22px] font-black mb-3 ${isCorrect ? 'text-emerald-500' : 'text-rose-500'}`}>
+                      {isCorrect ? '정답입니다! 도장 획득!' : '틀렸습니다. 다시 확인하세요!'}
+                    </h3>
+                    <p className="text-slate-700 font-extrabold mb-1.5 text-[15px]">
+                      <span className="text-indigo-700 font-black">[{currentQuestion.word}]</span>의 뜻은
+                    </p>
+                    <p className="text-slate-900 font-black text-[17px] leading-snug mb-3 break-keep">
+                      {currentQuestion.meaning} <span className="font-extrabold text-[15px] text-slate-700">입니다.</span>
+                    </p>
+                    {currentQuestion.reference && (
+                      <p className="text-slate-500 text-[14px] font-extrabold mt-4">
+                        참고 성구: <span className="text-slate-600">{currentQuestion.reference}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex gap-3 mt-8">
+                  <button 
+                    onClick={handlePrev}
+                    className="flex-1 bg-slate-50 border-2 border-slate-200 text-slate-600 py-4 rounded-2xl font-black text-[16px] transition-colors hover:bg-slate-100 active:bg-slate-200 outline-none"
+                  >
+                    이전
+                  </button>
+                  <button 
+                    onClick={handleNext}
+                    className={`flex-[2] py-4 rounded-2xl font-black text-[16px] text-white transition-colors outline-none
+                      ${isCorrect ? 'bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700' : 'bg-rose-500 hover:bg-rose-600 active:bg-rose-700'}`}
+                  >
+                    다음 문제
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
